@@ -1,0 +1,1029 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Password Risk Analyzer</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script
+        src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@2.1.0/dist/chartjs-plugin-annotation.min.js"></script>
+    <script
+        src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
+
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;700&family=Space+Grotesk:wght@500;700;800;900&display=swap"
+        rel="stylesheet">
+
+    <style>
+        :root {
+            --bg-primary: #0a0a0f;
+            --bg-secondary: #111118;
+            --bg-card: rgba(255, 255, 255, 0.04);
+            --border: rgba(255, 255, 255, 0.08);
+            --accent-blue: #4f9eff;
+            --accent-green: #00d68f;
+            --accent-red: #ff4d6d;
+            --accent-yellow: #ffbe0b;
+            --text-primary: #f0f0ff;
+            --text-secondary: #8888aa;
+            --glow-blue: rgba(79, 158, 255, 0.15);
+            --glow-red: rgba(255, 77, 109, 0.15);
+            --glow-green: rgba(0, 214, 143, 0.15);
+            --glow-yellow: rgba(255, 190, 11, 0.15);
+        }
+
+        body {
+            background-color: var(--bg-primary);
+            color: var(--text-primary);
+            font-family: 'Inter', sans-serif;
+            position: relative;
+            overflow-x: hidden;
+        }
+
+        /* Subtle radial gradient mesh behind content */
+        body::before {
+            content: '';
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 80vw;
+            height: 80vh;
+            background: radial-gradient(circle, rgba(79, 158, 255, 0.05) 0%, rgba(10, 10, 15, 0) 70%);
+            z-index: -1;
+            pointer-events: none;
+        }
+
+        .font-space {
+            font-family: 'Space Grotesk', sans-serif;
+        }
+
+        .font-mono-custom {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        /* Custom Input */
+        .glass-input {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--border);
+            color: var(--text-primary);
+            transition: all 0.3s ease;
+        }
+
+        .glass-input:focus {
+            outline: none;
+            border-color: var(--accent-blue);
+            box-shadow: 0 0 0 2px var(--accent-blue), 0 0 20px var(--glow-blue);
+        }
+
+        /* Custom Button */
+        .btn-analyze {
+            background: linear-gradient(135deg, #4f9eff, #7b5cff);
+            position: relative;
+            overflow: hidden;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .btn-analyze:hover {
+            transform: scale(1.02);
+            box-shadow: 0 0 30px rgba(79, 158, 255, 0.4);
+        }
+
+        .btn-analyze::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 50%;
+            height: 100%;
+            background: linear-gradient(to right, transparent, rgba(255, 255, 255, 0.2), transparent);
+            transform: skewX(-20deg);
+            transition: 0s;
+        }
+
+        .btn-analyze:hover::after {
+            animation: shimmer 1s infinite cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        @keyframes shimmer {
+            100% {
+                left: 200%;
+            }
+        }
+
+        /* Glass Cards */
+        .glass-card {
+            background: var(--bg-card);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid var(--border);
+        }
+
+        /* Progress Bar */
+        .strength-track {
+            background: rgba(255, 255, 255, 0.06);
+            height: 8px;
+            border-radius: 999px;
+            overflow: hidden;
+        }
+
+        .strength-fill {
+            height: 100%;
+            border-radius: 999px;
+            transition: width 1.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        /* Pulse Ring */
+        @keyframes pulse-ring {
+            0% {
+                transform: scale(0.95);
+                box-shadow: 0 0 0 0 rgba(inherit, 0.7);
+            }
+
+            70% {
+                transform: scale(1);
+                box-shadow: 0 0 0 10px rgba(inherit, 0);
+            }
+
+            100% {
+                transform: scale(0.95);
+                box-shadow: 0 0 0 0 rgba(inherit, 0);
+            }
+        }
+
+        /* Staggered Reveals */
+        .stagger-1 {
+            animation: slideUpFade 0.5s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+            opacity: 0;
+            transform: translateY(20px);
+        }
+
+        .stagger-2 {
+            animation: slideUpFade 0.5s cubic-bezier(0.4, 0, 0.2, 1) 0.1s forwards;
+            opacity: 0;
+            transform: translateY(20px);
+        }
+
+        .stagger-3 {
+            animation: slideUpFade 0.5s cubic-bezier(0.4, 0, 0.2, 1) 0.2s forwards;
+            opacity: 0;
+            transform: translateY(20px);
+        }
+
+        .stagger-4 {
+            animation: slideUpFade 0.5s cubic-bezier(0.4, 0, 0.2, 1) 0.3s forwards;
+            opacity: 0;
+            transform: translateY(20px);
+        }
+
+        @keyframes slideUpFade {
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes slideDownHeader {
+            from {
+                opacity: 0;
+                transform: translateY(-20px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .header-anim {
+            animation: slideDownHeader 0.6s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+        }
+
+        /* Table custom styling */
+        .dark-table th {
+            background: rgba(255, 255, 255, 0.03);
+            color: var(--text-secondary);
+        }
+
+        .dark-table tr {
+            border-bottom: 1px solid var(--border);
+            transition: background 0.2s;
+        }
+
+        .dark-table tr:hover {
+            background: rgba(255, 255, 255, 0.03);
+        }
+
+        /* Divider gradient */
+        .divider-fade {
+            height: 1px;
+            background: linear-gradient(90deg, transparent, var(--border), transparent);
+            border: none;
+        }
+    </style>
+</head>
+
+<body class="min-h-screen p-4 sm:p-8">
+    <div class="max-w-4xl mx-auto header-anim">
+        <!-- Header -->
+        <div class="text-center mb-10">
+            <h1 class="text-4xl sm:text-5xl font-space font-extrabold text-white mb-3">AI Password Risk Analyzer</h1>
+            <p class="text-sm tracking-widest uppercase" style="color: var(--text-secondary);">
+                Powered by TF-IDF Vector Similarity & 14M+ Leaked Password Database
+            </p>
+            <div class="divider-fade my-6"></div>
+
+            <!-- Explanation info bar added below divider -->
+            <div class="glass-card rounded-xl p-4 mt-6 mx-auto w-full border"
+                style="background: rgba(10, 10, 15, 0.4); border-color: rgba(79, 158, 255, 0.2);">
+                <div class="flex flex-col md:flex-row justify-center gap-4 mb-4">
+                    <div
+                        class="flex items-center gap-2 px-3 py-2 rounded-lg bg-black/40 border border-white/5 text-xs text-left">
+                        <span class="text-lg">🔍</span>
+                        <div>
+                            <span class="font-bold text-white block">TF-IDF Similarity</span>
+                            <span style="color: var(--text-secondary);">Checks if your password pattern exists in 14M+
+                                real leaked passwords</span>
+                        </div>
+                    </div>
+                    <div
+                        class="flex items-center gap-2 px-3 py-2 rounded-lg bg-black/40 border border-white/5 text-xs text-left">
+                        <span class="text-lg">🤖</span>
+                        <div>
+                            <span class="font-bold text-white block">AI Deep Learning</span>
+                            <span style="color: var(--text-secondary);">3 neural networks predict how easily a hacker's
+                                model would crack this</span>
+                        </div>
+                    </div>
+                    <div
+                        class="flex items-center gap-2 px-3 py-2 rounded-lg bg-black/40 border border-white/5 text-xs text-left">
+                        <span class="text-lg">⚡</span>
+                        <div>
+                            <span class="font-bold text-white block">Complexity Score</span>
+                            <span style="color: var(--text-secondary);">Measures character variety and length only —
+                                ignores breach data</span>
+                        </div>
+                    </div>
+                </div>
+                <p class="text-xs text-center italic" style="color: var(--text-secondary);">
+                    These 3 systems measure different things. A password can score high on one and low on another —
+                    check all three.
+                </p>
+            </div>
+        </div>
+
+        <!-- Input Section -->
+        <div class="mb-10 flex flex-col gap-4 max-w-lg mx-auto">
+            <div class="relative w-full">
+                <input type="password" id="pwdInput"
+                    class="w-full pl-4 pr-12 py-4 rounded-xl font-mono-custom text-lg glass-input"
+                    placeholder="Enter password to analyze...">
+                <button id="togglePwd" class="absolute inset-y-0 right-4 flex items-center transition"
+                    style="color: var(--text-secondary);">
+                    <svg id="eyeIcon" class="w-6 h-6 hover:text-white transition" fill="none" stroke="currentColor"
+                        viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                    </svg>
+                </button>
+            </div>
+            <button id="analyzeBtn"
+                class="btn-analyze text-white font-space font-bold py-4 px-6 rounded-xl w-full flex justify-center items-center gap-2 text-lg">
+                <span id="btnText">Analyze Password</span>
+                <svg id="spinner" class="animate-spin h-5 w-5 text-white hidden" xmlns="http://www.w3.org/2000/svg"
+                    fill="none" viewBox="0 0 24 24">
+                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                    <path class="opacity-75" fill="currentColor"
+                        d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z">
+                    </path>
+                </svg>
+            </button>
+            <div id="errorMsg" class="text-red-500 text-center font-semibold hidden"></div>
+        </div>
+
+        <!-- Results Section (Hidden initially) -->
+        <div id="resultsSection" class="hidden space-y-8">
+
+            <!-- Verdict Summary Card -->
+            <div class="glass-card rounded-2xl p-6 stagger-1 w-full"
+                style="border: 1px solid var(--accent-blue); background: linear-gradient(180deg, rgba(79, 158, 255, 0.05) 0%, rgba(255, 255, 255, 0.02) 100%);">
+                <h2 class="text-xl font-space font-bold text-white mb-4 flex items-center gap-2">
+                    <span>📊</span> Overall Analysis Summary
+                </h2>
+                <div class="overflow-x-auto">
+                    <table class="min-w-full text-left dark-table text-sm mb-4">
+                        <tbody id="verdictTableBody">
+                            <!-- Populated by JS -->
+                        </tbody>
+                    </table>
+                </div>
+
+            </div>
+
+            <!-- Grid for Dashboard Stats -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 stagger-1">
+                <!-- Label Badge -->
+                <div class="glass-card rounded-2xl p-6 flex flex-col items-center justify-center min-h-[160px]">
+                    <h2 class="text-xs uppercase tracking-widest font-semibold mb-4"
+                        style="color: var(--text-secondary);">Breach Exposure Risk</h2>
+                    <div id="riskBadge" class="font-space">
+                        UNKNOWN
+                    </div>
+                    <p id="riskBadgeExplanation" class="text-xs mt-4 text-center" style="color: var(--text-secondary);">
+                    </p>
+                </div>
+
+                <!-- Fuzzy Match Warning (Hidden Initially) -->
+                <!-- Removed from here: relocated beneath the Results Grids -->
+
+                <!-- Strength Score Bar -->
+                <div class="glass-card rounded-2xl p-6 flex flex-col justify-center min-h-[160px]">
+                    <h2 class="text-xs uppercase tracking-widest font-semibold mb-2"
+                        style="color: var(--text-secondary);">Complexity Score (zxcvbn)</h2>
+                    <div class="flex items-baseline gap-1 mb-4">
+                        <span id="strengthScoreNum" class="font-mono-custom text-5xl font-bold">0</span>
+                        <span class="font-mono-custom text-xl" style="color: var(--text-secondary);">/10</span>
+                    </div>
+                    <div class="w-full strength-track mb-4">
+                        <div id="strengthBar" class="strength-fill w-0"></div>
+                    </div>
+                    <div
+                        class="flex items-center justify-center gap-2 mb-4 bg-black/30 w-max mx-auto px-4 py-1.5 rounded-full border border-white/10">
+                        <span class="text-xs uppercase tracking-wider" style="color: var(--text-secondary);">⏱ Time to
+                            crack:</span>
+                        <span id="crackTimeDisplay" class="font-bold font-mono-custom text-sm"
+                            style="color: var(--accent-blue);">Unavailable</span>
+                    </div>
+                    <div id="zxcvbnFeedbackBox"
+                        class="hidden w-full text-left mt-2 mb-4 bg-black/20 p-3 rounded-xl border border-white/5">
+                        <h3 class="text-[10px] uppercase tracking-widest font-bold mb-2"
+                            style="color: var(--text-secondary);">💡 Password Feedback</h3>
+                        <p id="zxcvbnWarningText" class="hidden text-xs font-bold mb-2"
+                            style="color: var(--accent-yellow);"></p>
+                        <ul id="zxcvbnSuggestionsList" class="text-xs space-y-1" style="color: var(--text-secondary);">
+                        </ul>
+                    </div>
+                    <p class="text-xs text-center" style="color: var(--text-secondary);">
+                        Higher = harder to brute-force. Does not mean the password is safe from breaches.
+                    </p>
+                    <p class="text-[10px] text-center mt-1" style="color: var(--text-secondary); opacity: 0.7;">
+                        Based on length, character variety and common patterns only. Does NOT check breach databases.
+                    </p>
+                </div>
+
+
+
+                <!-- AI Analysis Card -->
+                <div class="glass-card rounded-2xl p-6 flex flex-col min-h-[160px] md:col-span-2">
+                    <div class="flex justify-between items-center mb-3">
+                        <h2 class="text-sm uppercase tracking-widest font-bold text-white flex items-center gap-2">
+                            <span>🤖</span> AI Deep Learning Analysis
+                        </h2>
+                        <div id="aiLabelBadge" class="px-3 py-1 rounded-full text-xs font-bold font-space border">
+                            PENDING
+                        </div>
+                    </div>
+
+                    <p class="text-xs mb-5" style="color: var(--text-secondary); line-height: 1.5;">
+                        Three neural networks (CNN, LSTM, PPSM) were each trained on 12 million passwords to predict
+                        strength class. They analyse character patterns, sequential structure, and probability scoring
+                        independently. The ensemble score is their combined average.
+                    </p>
+
+                    <div class="flex flex-col sm:flex-row gap-6 mb-5 items-center">
+                        <div class="flex items-baseline gap-1">
+                            <span id="aiScoreNum" class="font-mono-custom text-4xl font-bold">0.0</span>
+                            <span class="font-mono-custom text-lg" style="color: var(--text-secondary);">/10</span>
+                        </div>
+
+                        <div class="h-10 w-px hidden sm:block" style="background: var(--border);"></div>
+
+                        <div class="flex flex-col">
+                            <span id="aiConfidenceNum" class="font-mono-custom text-2xl font-bold text-white">0%</span>
+                            <span class="text-xs uppercase tracking-widest mb-2"
+                                style="color: var(--text-secondary);">Model Agreement</span>
+                            <div class="w-full bg-white/10 h-1.5 rounded-full overflow-hidden mb-1"
+                                style="min-width: 150px;">
+                                <div id="aiConfidenceBar" class="h-full rounded-full transition-all duration-1000"
+                                    style="width: 0%; background-color: var(--accent-blue);"></div>
+                            </div>
+                            <span id="aiConfidenceInterpretation" class="text-[10px] font-bold"></span>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-3 mb-2">
+                        <div class="bg-black/20 rounded-lg p-3 text-center border" style="border-color: var(--border);">
+                            <div class="text-[10px] uppercase tracking-wider mb-1"
+                                style="color: var(--text-secondary);">CNN Score</div>
+                            <div id="aiCnnScore" class="font-mono-custom text-sm font-bold text-white">0.0</div>
+                        </div>
+                        <div class="bg-black/20 rounded-lg p-3 text-center border" style="border-color: var(--border);">
+                            <div class="text-[10px] uppercase tracking-wider mb-1"
+                                style="color: var(--text-secondary);">LSTM Score</div>
+                            <div id="aiLstmScore" class="font-mono-custom text-sm font-bold text-white">0.0</div>
+                        </div>
+                        <div class="bg-black/20 rounded-lg p-3 text-center border" style="border-color: var(--border);">
+                            <div class="text-[10px] uppercase tracking-wider mb-1"
+                                style="color: var(--text-secondary);">PPSM Score</div>
+                            <div id="aiPpsmScore" class="font-mono-custom text-sm font-bold text-white">0.0</div>
+                        </div>
+                    </div>
+
+                    <p class="text-[10px] text-center" style="color: var(--text-secondary);">
+                        CNN detects local patterns (keyboard walks, leet speak). LSTM detects sequential patterns
+                        (Name+Year format). PPSM uses character-level probability scoring.
+                    </p>
+                    <div id="aiDebugRow"
+                        class="text-[9px] font-mono-custom mt-3 text-center opacity-50 overflow-hidden text-ellipsis whitespace-nowrap"
+                        style="color: var(--text-secondary);"></div>
+                </div>
+
+                <!-- HIBP Breach Check Card -->
+                <div class="glass-card rounded-2xl p-6 flex flex-col justify-center min-h-[160px] md:col-span-2">
+                    <h2 class="text-sm uppercase tracking-widest font-bold text-white mb-4 flex items-center gap-2">
+                        <span>🔐</span> Breach Database Check
+                    </h2>
+
+                    <div id="hibpBadge" class="flex items-center gap-3 p-4 rounded-xl border mb-3 transition-colors">
+                        <div id="hibpIcon" class="text-2xl">⏳</div>
+                        <div>
+                            <div id="hibpStatusText" class="font-bold text-sm">Checking database...</div>
+                            <div id="hibpSubtitle" class="text-xs opacity-70">Please wait</div>
+                        </div>
+                    </div>
+
+                    <p class="text-[10px]" style="color: var(--text-secondary);">
+                        Checked via HaveIBeenPwned API using k-Anonymity — your password is never transmitted
+                    </p>
+                </div>
+            </div>
+
+            <!-- Fuzzy Match Warning -->
+            <div id="fuzzyWarningContainer" class="hidden w-full glass-card rounded-xl p-4 mb-4"
+                style="border-left: 4px solid var(--accent-red); background: rgba(255, 77, 109, 0.05);">
+                <div class="flex items-center gap-3 mb-2">
+                    <span class="text-xl">⚠️</span>
+                    <h3 class="font-bold text-white text-sm">Your password is dangerously close to a known leaked
+                        password</h3>
+                </div>
+                <ul id="fuzzyWarningsList" class="pl-9 list-disc text-xs" style="color: var(--accent-red);">
+                </ul>
+            </div>
+
+            <!-- Explanation Banner (Removed, moved to top directly below subtitle) -->
+
+            <!-- Suggested Passwords -->
+            <div class="stagger-3">
+                <h2 class="text-2xl font-space font-bold text-white mb-4">Recommended Alternatives</h2>
+
+                <div class="space-y-4">
+                    <!-- V1 -->
+                    <div class="glass-card p-5 rounded-xl flex flex-col sm:flex-row items-start sm:items-center justify-between"
+                        style="border-left: 2px solid var(--accent-blue);">
+                        <div class="mb-3 sm:mb-0">
+                            <span class="text-xs font-mono-custom uppercase tracking-wider block mb-2"
+                                style="color: var(--text-secondary);">Suggestion V1</span>
+                            <code id="v1Pwd" class="text-xl font-mono-custom font-bold text-white"></code>
+                        </div>
+                        <button onclick="copyToClipboard('v1Pwd', this)"
+                            class="font-mono-custom text-sm py-2 px-5 rounded-lg border transition"
+                            style="border-color: var(--accent-blue); color: var(--accent-blue);">
+                            Copy
+                        </button>
+                    </div>
+
+                    <!-- V2 -->
+                    <div class="glass-card p-5 rounded-xl flex flex-col sm:flex-row items-start sm:items-center justify-between relative overflow-hidden"
+                        style="border-left: 2px solid var(--accent-green);">
+                        <div class="mb-3 sm:mb-0">
+                            <div class="flex items-center gap-2 mb-2">
+                                <div class="w-2 h-2 rounded-full" style="background-color: var(--accent-green);"></div>
+                                <span class="text-xs font-mono-custom uppercase tracking-wider"
+                                    style="color: var(--accent-green);">AI-Enhanced V2</span>
+                            </div>
+                            <code id="v2Pwd" class="text-xl font-mono-custom font-bold"
+                                style="color: var(--accent-green);"></code>
+                        </div>
+                        <button onclick="copyToClipboard('v2Pwd', this)"
+                            class="font-mono-custom text-sm py-2 px-5 rounded-lg font-bold transition text-black"
+                            style="background-color: var(--accent-green);">
+                            Copy
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex flex-col gap-8 stagger-4 w-full">
+                <!-- Scatter Plot -->
+                <div class="glass-card rounded-2xl p-6"
+                    style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12);">
+                    <h2 class="text-xl font-space font-bold text-white mb-1">Threat Analysis Matrix</h2>
+                    <p class="text-xs mb-6" style="color: var(--text-secondary);">Cosine similarity vs password strength
+                        for top 10 breach matches</p>
+                    <div class="relative w-full" style="height: 480px;">
+                        <canvas id="scatterChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- Table -->
+                <div class="glass-card overflow-x-auto w-full"
+                    style="background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08); border-radius: 16px; padding: 24px;">
+                    <h2 class="text-xl font-space font-bold text-white mb-4">Breach Match Analysis</h2>
+                    <table class="min-w-full text-left dark-table">
+                        <thead>
+                            <tr>
+                                <th class="px-4 py-3 text-xs font-space uppercase tracking-wider rounded-tl-lg">Rank
+                                </th>
+                                <th class="px-4 py-3 text-xs font-space uppercase tracking-wider">Password</th>
+                                <th class="px-4 py-3 text-xs font-space uppercase tracking-wider rounded-tr-lg">
+                                    Similarity</th>
+                            </tr>
+                        </thead>
+                        <tbody id="matchTableBody">
+                            <!-- Populated by JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Footer -->
+            <div class="mt-16 text-center">
+                <p class="text-xs font-mono-custom" style="color: var(--text-secondary);">Built with TF-IDF · Cosine
+                    Similarity · Deep Learning </p>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Interactivity Script -->
+    <script>
+        // Copy to clipboard
+        function copyToClipboard(id, btn) {
+            const text = document.getElementById(id).innerText;
+            navigator.clipboard.writeText(text);
+            const originalText = btn.innerText;
+            const originalBg = btn.style.backgroundColor;
+            const originalColor = btn.style.color;
+            const originalBorder = btn.style.borderColor;
+
+            btn.innerText = "Copied ✓";
+            btn.style.backgroundColor = "transparent";
+            btn.style.borderColor = "var(--accent-green)";
+            btn.style.color = "var(--accent-green)";
+
+            setTimeout(() => {
+                btn.innerText = originalText;
+                btn.style.backgroundColor = originalBg;
+                btn.style.borderColor = originalBorder;
+                btn.style.color = originalColor;
+            }, 2000);
+        }
+
+        // Toggle Password Visibility
+        const pwdInput = document.getElementById('pwdInput');
+        const togglePwd = document.getElementById('togglePwd');
+
+        togglePwd.addEventListener('click', () => {
+            if (pwdInput.type === 'password') {
+                pwdInput.type = 'text';
+                document.getElementById('eyeIcon').innerHTML = '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21" />';
+            } else {
+                pwdInput.type = 'password';
+                document.getElementById('eyeIcon').innerHTML = '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>';
+            }
+        });
+
+        // Chart Instance
+        let scatterChartInstance = null;
+        Chart.register(ChartDataLabels);
+
+        // Core Analyze request
+        document.getElementById('analyzeBtn').addEventListener('click', async () => {
+            const pwd = pwdInput.value;
+            if (!pwd) return;
+
+            const btn = document.getElementById('analyzeBtn');
+            const btnText = document.getElementById('btnText');
+            const spinner = document.getElementById('spinner');
+            const errorMsg = document.getElementById('errorMsg');
+            const resultsSection = document.getElementById('resultsSection');
+
+            // UI Loading State
+            btn.disabled = true;
+            btnText.innerText = "Analyzing...";
+            spinner.classList.remove('hidden');
+            errorMsg.classList.add('hidden');
+            resultsSection.style.display = 'none'; // Temporarily hide to re-trigger animations
+
+            try {
+                const response = await fetch('/analyze', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ password: pwd })
+                });
+
+                if (!response.ok) {
+                    throw new Error("Server returned an error: " + response.statusText);
+                }
+
+                const data = await response.json();
+
+                // Wait a tiny bit to re-flow display none
+                setTimeout(() => {
+                    resultsSection.style.display = 'block';
+
+                    // Risk Label Badge Styling
+                    const badge = document.getElementById('riskBadge');
+                    badge.innerText = data.risk_label;
+                    badge.className = "font-space px-8 py-3 rounded-full text-2xl font-black transition-all transform hover:scale-105 duration-300";
+
+                    if (data.risk_label === "Dangerous") {
+                        badge.style.color = 'var(--accent-red)';
+                        badge.style.border = '1px solid var(--accent-red)';
+                        badge.style.boxShadow = '0 0 30px var(--glow-red), inset 0 0 10px var(--glow-red)';
+                        badge.style.animation = 'pulse-ring 2s infinite';
+                        document.getElementById('riskBadgeExplanation').innerText = "Your password closely matches patterns found in real data breaches";
+                    } else if (data.risk_label === "Moderate") {
+                        badge.style.color = 'var(--accent-yellow)';
+                        badge.style.border = '1px solid var(--accent-yellow)';
+                        badge.style.boxShadow = '0 0 30px var(--glow-yellow), inset 0 0 10px var(--glow-yellow)';
+                        badge.style.animation = 'none';
+                        document.getElementById('riskBadgeExplanation').innerText = "Your password has some similarity to known leaked passwords";
+                    } else {
+                        badge.style.color = 'var(--accent-green)';
+                        badge.style.border = '1px solid var(--accent-green)';
+                        badge.style.boxShadow = '0 0 30px var(--glow-green), inset 0 0 10px var(--glow-green)';
+                        badge.style.animation = 'none';
+                        document.getElementById('riskBadgeExplanation').innerText = "No significant match found in the leaked password database";
+                    }
+
+                    // Strength Score Bar
+                    document.getElementById('strengthScoreNum').innerText = data.strength_score;
+                    if (data.strength_score <= 4) document.getElementById('strengthScoreNum').style.color = 'var(--accent-red)';
+                    else if (data.strength_score <= 7) document.getElementById('strengthScoreNum').style.color = 'var(--accent-yellow)';
+                    else document.getElementById('strengthScoreNum').style.color = 'var(--accent-green)';
+
+                    const bar = document.getElementById('strengthBar');
+                    bar.style.width = '0%'; // Reset for animation
+
+                    const ctDisplay = document.getElementById('crackTimeDisplay');
+                    ctDisplay.innerText = (data.crack_time && data.crack_time !== "Unknown") ? data.crack_time : "Unavailable";
+
+                    const fbBox = document.getElementById('zxcvbnFeedbackBox');
+                    const fbWarn = document.getElementById('zxcvbnWarningText');
+                    const fbSugg = document.getElementById('zxcvbnSuggestionsList');
+
+                    fbWarn.className = "hidden text-xs font-bold mb-2";
+                    fbSugg.innerHTML = "";
+                    let hasFeedback = false;
+
+                    if (data.zxcvbn_warning) {
+                        fbWarn.innerText = "⚠️ " + data.zxcvbn_warning;
+                        fbWarn.classList.remove('hidden');
+                        hasFeedback = true;
+                    }
+                    if (data.zxcvbn_suggestions && data.zxcvbn_suggestions.length > 0) {
+                        data.zxcvbn_suggestions.forEach(sugg => {
+                            fbSugg.innerHTML += `<li>→ ${sugg}</li>`;
+                        });
+                        hasFeedback = true;
+                    }
+                    if (hasFeedback) {
+                        fbBox.classList.remove('hidden');
+                    } else {
+                        fbBox.classList.add('hidden');
+                    }
+
+                    if (data.strength_score < 4) {
+                        bar.style.backgroundColor = "var(--accent-red)";
+                        bar.style.boxShadow = "0 0 15px var(--glow-red)";
+                    } else if (data.strength_score <= 7) {
+                        bar.style.backgroundColor = "var(--accent-yellow)";
+                        bar.style.boxShadow = "0 0 15px var(--glow-yellow)";
+                    } else {
+                        bar.style.backgroundColor = "var(--accent-green)";
+                        bar.style.boxShadow = "0 0 15px var(--glow-green)";
+                    }
+
+                    // Fuzzy Match Warnings
+                    const fwContainer = document.getElementById('fuzzyWarningContainer');
+                    const fwList = document.getElementById('fuzzyWarningsList');
+                    fwList.innerHTML = '';
+                    if (data.fuzzy_hits && data.fuzzy_hits.length > 0) {
+                        fwContainer.classList.remove('hidden');
+                        data.fuzzy_hits.forEach(hit => {
+                            fwList.innerHTML += `<li>${hit.matched_password} &mdash; ${hit.warning_message}</li>`;
+                        });
+                    } else {
+                        fwContainer.classList.add('hidden');
+                    }
+
+
+
+                    // AI Analysis Card Update
+                    if (data.ai_prediction) {
+                        const ai = data.ai_prediction;
+                        document.getElementById('aiScoreNum').innerText = ai.ai_score.toFixed(1);
+                        document.getElementById('aiConfidenceNum').innerText = ai.confidence + "%";
+
+                        document.getElementById('aiConfidenceBar').style.width = ai.confidence + "%";
+                        const aiInterp = document.getElementById('aiConfidenceInterpretation');
+                        if (ai.confidence >= 90) {
+                            aiInterp.innerText = "All 3 models strongly agree on this score";
+                            aiInterp.style.color = "var(--accent-green)";
+                        } else if (ai.confidence >= 60) {
+                            aiInterp.innerText = "Models partially agree — score is approximate";
+                            aiInterp.style.color = "var(--accent-yellow)";
+                        } else {
+                            aiInterp.innerText = "Models disagree — treat this score with caution";
+                            aiInterp.style.color = "var(--accent-red)";
+                        }
+
+                        document.getElementById('aiCnnScore').innerText = ai.cnn_score.toFixed(1);
+                        document.getElementById('aiLstmScore').innerText = ai.lstm_score.toFixed(1);
+                        document.getElementById('aiPpsmScore').innerText = ai.ppsm_score.toFixed(1);
+
+                        const aiBadge = document.getElementById('aiLabelBadge');
+                        aiBadge.innerText = ai.ai_label;
+
+                        let aiColor = 'var(--text-secondary)';
+                        let aiBgColor = 'rgba(255, 255, 255, 0.1)';
+                        if (ai.ai_score <= 5.0) {
+                            aiColor = 'var(--accent-red)';
+                            aiBgColor = 'rgba(255, 77, 109, 0.15)';
+                        } else if (ai.ai_score <= 7.5) {
+                            aiColor = 'var(--accent-yellow)';
+                            aiBgColor = 'rgba(255, 190, 11, 0.15)';
+                        } else {
+                            aiColor = 'var(--accent-green)';
+                            aiBgColor = 'rgba(0, 214, 143, 0.15)';
+                        }
+
+                        aiBadge.style.color = aiColor;
+                        aiBadge.style.borderColor = aiColor;
+                        aiBadge.style.backgroundColor = aiBgColor;
+                        document.getElementById('aiScoreNum').style.color = aiColor;
+
+                        document.getElementById('aiDebugRow').innerText = `Input shape: ${ai.debug_shape || 'N/A'} | CNN raw: ${ai.debug_cnn_raw ? JSON.stringify(ai.debug_cnn_raw) : '[]'} | LSTM raw: ${ai.debug_lstm_raw ? JSON.stringify(ai.debug_lstm_raw) : '[]'}`;
+                    }
+
+                    // HIBP Display
+                    if (data.hibp_result) {
+                        const hr = data.hibp_result;
+                        const hbBadge = document.getElementById('hibpBadge');
+                        const hIcon = document.getElementById('hibpIcon');
+                        const hText = document.getElementById('hibpStatusText');
+                        const hSub = document.getElementById('hibpSubtitle');
+
+                        hbBadge.style.border = '1px solid transparent';
+
+                        if (hr.found === true) {
+                            hbBadge.style.backgroundColor = 'rgba(255, 77, 109, 0.1)';
+                            hbBadge.style.borderColor = 'var(--accent-red)';
+                            hIcon.innerText = '🚨';
+                            hText.innerText = hr.message;
+                            hText.style.color = 'var(--accent-red)';
+                            hSub.innerText = 'This exact password was exposed to hackers';
+                        } else if (hr.found === false) {
+                            hbBadge.style.backgroundColor = 'rgba(0, 214, 143, 0.1)';
+                            hbBadge.style.borderColor = 'var(--accent-green)';
+                            hIcon.innerText = '✅';
+                            hText.innerText = hr.message;
+                            hText.style.color = 'var(--accent-green)';
+                            hSub.innerText = 'Clean record in known breaches';
+                        } else {
+                            hbBadge.style.backgroundColor = 'rgba(255, 255, 255, 0.05)';
+                            hbBadge.style.borderColor = 'var(--border)';
+                            hIcon.innerText = '⚠️';
+                            hText.innerText = hr.message;
+                            hText.style.color = 'var(--text-secondary)';
+                            hSub.innerText = 'Could not reach API';
+                        }
+                    }
+
+                    // Populate Summary Table
+                    const vBody = document.getElementById('verdictTableBody');
+                    let riskColor = data.risk_label === "Dangerous" ? "var(--accent-red)" : (data.risk_label === "Moderate" ? "var(--accent-yellow)" : "var(--accent-green)");
+                    let strColor = data.strength_score < 4 ? "var(--accent-red)" : (data.strength_score <= 7 ? "var(--accent-yellow)" : "var(--accent-green)");
+
+                    let aiObj = data.ai_prediction || { ai_score: 0.0, ai_label: "Unknown" };
+                    let aiScoreColor = aiObj.ai_score <= 5.0 ? "var(--accent-red)" : (aiObj.ai_score <= 7.5 ? "var(--accent-yellow)" : "var(--accent-green)");
+
+                    let hibpStr = "Unavailable";
+                    let hibpColor = "var(--text-secondary)";
+                    if (data.hibp_result) {
+                        hibpStr = data.hibp_result.found ? "Exposed" : "Clean";
+                        hibpColor = data.hibp_result.found ? "var(--accent-red)" : "var(--accent-green)";
+                        if (data.hibp_result.found === null) {
+                            hibpStr = "Unreachable";
+                            hibpColor = "var(--text-secondary)";
+                        }
+                    }
+
+                    vBody.innerHTML = `
+                        <tr>
+                            <td class="px-4 py-2 font-bold" style="color: var(--text-secondary);">Breach Exposure</td>
+                            <td class="px-4 py-2 font-mono-custom font-bold" style="color: ${riskColor};">${data.risk_label}</td>
+                        </tr>
+                        <tr>
+                            <td class="px-4 py-2 font-bold" style="color: var(--text-secondary);">Complexity Score</td>
+                            <td class="px-4 py-2 font-mono-custom font-bold" style="color: ${strColor};">${data.strength_score}/10</td>
+                        </tr>
+                        <tr>
+                            <td class="px-4 py-2 font-bold" style="color: var(--text-secondary);">AI Prediction</td>
+                            <td class="px-4 py-2 font-mono-custom font-bold" style="color: ${aiScoreColor};">${aiObj.ai_score.toFixed(1)}/10 — ${aiObj.ai_label}</td>
+                        </tr>
+                        <tr>
+                            <td class="px-4 py-2 font-bold" style="color: var(--text-secondary);">Breach Database</td>
+                            <td class="px-4 py-2 font-mono-custom font-bold" style="color: ${hibpColor};">${data.hibp_result ? data.hibp_result.message : "N/A"}</td>
+                        </tr>
+                    `;
+
+
+
+                    // Suggestions
+                    document.getElementById('v1Pwd').innerText = data.suggested_v1;
+                    document.getElementById('v2Pwd').innerText = data.suggested_v2;
+
+                    // Table
+                    const tbody = document.getElementById('matchTableBody');
+                    tbody.innerHTML = '';
+                    data.top_matches.forEach((item, index) => {
+                        let colorStyle = "color: var(--accent-green);";
+                        if (item.similarity > 0.4) colorStyle = "color: var(--accent-red); font-weight: bold;";
+                        else if (item.similarity >= 0.15) colorStyle = "color: var(--accent-yellow);";
+
+                        tbody.innerHTML += `
+                            <tr>
+                                <td class="px-4 py-3 whitespace-nowrap text-sm font-mono-custom" style="color: var(--text-secondary);">#${index + 1}</td>
+                                <td class="px-4 py-3 whitespace-nowrap text-sm font-mono-custom text-white">${item.password}</td>
+                                <td class="px-4 py-3 whitespace-nowrap text-sm font-mono-custom" style="${colorStyle}">${item.similarity.toFixed(4)}</td>
+                            </tr>
+                        `;
+                    });
+
+                    // Scatter Chart
+                    if (scatterChartInstance) {
+                        scatterChartInstance.destroy();
+                    }
+
+                    const chartData = data.top_matches.map((item, i) => ({
+                        x: item.similarity + (Math.random() - 0.5) * 0.005,
+                        y: data.strength_scores_per_match[i],
+                        label: item.password
+                    }));
+
+                    Chart.defaults.color = '#8888aa'; // --text-secondary
+                    Chart.defaults.font.family = "'Inter', sans-serif";
+
+                    const ctx = document.getElementById('scatterChart').getContext('2d');
+                    scatterChartInstance = new Chart(ctx, {
+                        type: 'scatter',
+                        data: {
+                            datasets: [{
+                                label: 'Leaked Passwords',
+                                data: chartData,
+                                backgroundColor: 'rgba(255, 200, 50, 0.95)',
+                                borderColor: 'rgba(255, 255, 255, 0.9)',
+                                borderWidth: 2,
+                                pointRadius: 8,
+                                pointHoverRadius: 11
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            layout: {
+                                padding: { right: 80, top: 10, bottom: 10, left: 10 }
+                            },
+                            scales: {
+                                x: {
+                                    title: {
+                                        display: true,
+                                        text: 'Cosine Similarity (0=safe, 1=dangerous)',
+                                        font: { weight: 'bold', size: 13 },
+                                        color: '#aaaacc'
+                                    },
+                                    min: 0,
+                                    max: 1,
+                                    grid: {
+                                        color: 'rgba(255,255,255,0.12)',
+                                        lineWidth: 1
+                                    },
+                                    ticks: {
+                                        color: '#8888aa',
+                                        font: { family: 'JetBrains Mono', size: 11 }
+                                    },
+                                    border: {
+                                        color: 'rgba(255,255,255,0.2)'
+                                    }
+                                },
+                                y: {
+                                    title: {
+                                        display: true,
+                                        text: 'Strength Score (0-10)',
+                                        font: { weight: 'bold', size: 13 },
+                                        color: '#aaaacc'
+                                    },
+                                    min: 0,
+                                    max: 10,
+                                    grid: {
+                                        color: 'rgba(255,255,255,0.12)',
+                                        lineWidth: 1
+                                    },
+                                    ticks: {
+                                        color: '#8888aa',
+                                        font: { family: 'JetBrains Mono', size: 11 }
+                                    },
+                                    border: {
+                                        color: 'rgba(255,255,255,0.2)'
+                                    }
+                                }
+                            },
+                            plugins: {
+                                legend: { display: false },
+                                datalabels: {
+                                    align: 'right',
+                                    anchor: 'right',
+                                    offset: 8,
+                                    font: { size: 11, family: 'JetBrains Mono', weight: 'bold' },
+                                    color: '#e0e0ff',
+                                    backgroundColor: 'rgba(0,0,0,0.45)',
+                                    borderRadius: 4,
+                                    padding: { top: 2, bottom: 2, left: 4, right: 4 },
+                                    formatter: function (value) {
+                                        return value.label;
+                                    }
+                                },
+                                annotation: {
+                                    annotations: {
+                                        line1: {
+                                            type: 'line',
+                                            scaleID: 'x',
+                                            value: 0.5,
+                                            borderColor: 'rgba(255, 77, 109, 0.5)',
+                                            borderWidth: 1,
+                                            borderDash: [4, 4],
+                                        },
+                                        line2: {
+                                            type: 'line',
+                                            scaleID: 'y',
+                                            value: 5,
+                                            borderColor: 'rgba(255, 77, 109, 0.5)',
+                                            borderWidth: 1,
+                                            borderDash: [4, 4],
+                                        }
+                                    }
+                                },
+                                tooltip: {
+                                    backgroundColor: 'rgba(17,17,24,0.9)',
+                                    titleColor: '#f0f0ff',
+                                    bodyColor: '#8888aa',
+                                    borderColor: 'rgba(255,255,255,0.1)',
+                                    borderWidth: 1,
+                                    callbacks: {
+                                        label: function (context) {
+                                            return `${context.raw.label} (Sim: ${context.parsed.x.toFixed(3)}, Str: ${context.parsed.y})`;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    });
+
+                    // Trigger reflow for animation
+                    void bar.offsetWidth;
+                    bar.style.width = `${(data.strength_score / 10) * 100}%`;
+
+                }, 50);
+
+            } catch (err) {
+                console.error(err);
+                errorMsg.innerText = "Error analyzing password. Is the backend running?";
+                errorMsg.classList.remove('hidden');
+            } finally {
+                btn.disabled = false;
+                btnText.innerText = "Analyze Password";
+                spinner.classList.add('hidden');
+            }
+        });
+
+        // Trigger on Enter
+        pwdInput.addEventListener('keypress', function (e) {
+            if (e.key === 'Enter') {
+                document.getElementById('analyzeBtn').click();
+            }
+        });
+    </script>
+</body>
+
+</html>

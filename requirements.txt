@@ -1,0 +1,9 @@
+flask
+flask-cors
+scikit-learn
+scipy
+numpy
+tensorflow
+zxcvbn
+rapidfuzz
+requests
